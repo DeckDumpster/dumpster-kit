@@ -87,8 +87,8 @@ pub use reader::{RawZone, Run, select_run};
 pub use sink::RawLanding;
 pub use store::{DirStore, ObjectPurge, ObjectSource, ObjectStore, S3Store};
 pub use tenant::{
-    Dataset as TenantDataset, PART_SUFFIX, TENANT_ROOT, TenantZoneConfig,
-    dataset_prefix, part_key, partition_prefix, range_part_key, tenant_prefix,
+    Dataset as TenantDataset, PART_SUFFIX, TENANT_ROOT, TenantZoneConfig, dataset_prefix, part_key,
+    partition_prefix, range_part_key, tenant_prefix,
 };
 
 /// Build the landing zone this host is configured for, for **writing**.
