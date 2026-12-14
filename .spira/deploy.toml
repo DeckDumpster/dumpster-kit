@@ -1,0 +1,1 @@
+after_landing = "if the landed commit changes deploy/** or .github/workflows/deploy.yml, the Deploy (deploy.yml) run for that commit on origin/main succeeds; otherwise nothing runs after landing (CI ran on the pull request, and crates reach consumers only through a v* release tag, release.yml)"
