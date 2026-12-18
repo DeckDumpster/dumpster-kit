@@ -48,6 +48,7 @@ Release history:
 - 0.1.7: dumpster-kit-tenancy MachineVerifier (client_credentials bearer JWTs, machine identity, no tenant)
 - 0.1.8: dumpster-kit-catalog crate (Game trait, raw landing and ledger, apply job, prices, crosswalk, tcgcsv category mirror, search)
 - 0.1.9: dumpster-kit-oidc sessions last 30 days and renew on use, ending 90 days after sign-in at the latest; `<PREFIX>_OIDC_SESSION_TTL_SECS` (default 30 days) is the one lifetime setting; `SessionUser` gains `signed_in`
+- 0.2.0: dumpster-kit-lake removes `RETENTION_DAYS`; a live tenant's zone data is kept until the tenant is deleted or purged
 
 Semver policy: while 0.x, a breaking change to a public type is a **minor** bump and anything else a patch.
 The canaries name the break: a red canary on a change means consumers must adapt, so it ships as a minor bump.
@@ -60,7 +61,7 @@ From 1.0 a breaking change is a major bump.
 | `dumpster-kit-conformance` | locates and loads the corpora under `conformance/` |
 | `dumpster-kit-tenancy` | the tenancy kernel: handle/ULID validators, user registry (`schema_registry.sql`), the one tenant-connection opener (read-only `ATTACH`, `assert_isolated`, per-file `user_version`), Cloudflare Access verification, tenant resolution (`TenantId` has no public constructor) |
 | `dumpster-kit-ui` | `assets/tokens.css` (two layers: `--pd-*` reference ramp, semantic `--color-*`/`--space-*`/`--text-*`/`--radius-*`/`--shadow-*` roles), the eleven Svelte primitives in `assets/components/`, and the enforcement: `lint` fails on any raw colour, space, type, radius or elevation value (and any `var(--pd-*)`) outside the token file; `contrast` audits `assets/contrast-pairs.json` against WCAG AA and holds the two-layer split |
-| `dumpster-kit-lake` | the raw landing zone and the tenant zone's object layout: `ObjectStore`/`ObjectSource`/`ObjectPurge` (dir and S3), `RawLanding` + manifests, `RawZone`, tenant-zone key layout and retention. Configuration names (`<PREFIX>_LAKE_S3_BUCKET`, `~/.config/<app>/lake.env`, …) come from one `LakeEnv::new(&AppPrefix)` |
+| `dumpster-kit-lake` | the raw landing zone and the tenant zone's object layout: `ObjectStore`/`ObjectSource`/`ObjectPurge` (dir and S3), `RawLanding` + manifests, `RawZone`, tenant-zone key layout (a live tenant's holdings and valuations are kept while the tenant exists, and removed when the tenant is deleted or purged). Configuration names (`<PREFIX>_LAKE_S3_BUCKET`, `~/.config/<app>/lake.env`, …) come from one `LakeEnv::new(&AppPrefix)` |
 | `dumpster-kit-keys` | key custody: one master key file, HKDF per-tenant keys, the `tenant_key` tombstone registry, backup and destruction as separate paths (`tests/separation.rs` holds them apart). `KeyEnv::new(&AppPrefix)` roots the file names and every HKDF label at the app, so two apps never share a tenant key |
 | `dumpster-kit-ship` | the shipper (outbox -> encrypted Parquet parts in the tenant zone, resumable, gap-detecting) and the zone read-back (`zone::read`/`materialize`). Owns `outbox::{Event, project, SCHEMA_SQL}`; a site writes only the triggers on its own holdings tables and passes a `ShipContext` |
 | `dumpster-kit-erase` | the deletion path: tombstone, drop the partition, prove every read path closed (`delete`, `verify`) |

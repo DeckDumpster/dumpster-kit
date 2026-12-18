@@ -55,10 +55,13 @@
 //! Everything above describes the **catalog zone**: `raw/` and the `lake/`
 //! warehouse beside it, cross-tenant, shared, retained indefinitely. The
 //! same bucket also holds the **tenant zone** under `tenant/` — holdings and
-//! valuations, always tenant-keyed, retained 90 days, reachable only by
-//! credentials that reach nothing else. It is a different object under
-//! different governance that happens to share a bucket, and [`tenant`] is
-//! where its layout, its retention and its credential rule live.
+//! valuations, always tenant-keyed, reachable only by credentials that reach
+//! nothing else. Current objects there are kept while the tenant exists; a
+//! tenant's zone data is removed when the tenant is deleted or purged, and
+//! one prefix ([`tenant_prefix`]) covers both holdings and valuations, so the
+//! shipper has no window to re-materialise within. It is a different object
+//! under different governance that happens to share a bucket, and [`tenant`]
+//! is where its layout, its retention rule and its credential rule live.
 //!
 //! This crate says where those objects go and hands out the handle that
 //! reaches them ([`open_tenant_zone`]) — it does not decide what is in one.
@@ -84,8 +87,8 @@ pub use reader::{RawZone, Run, select_run};
 pub use sink::RawLanding;
 pub use store::{DirStore, ObjectPurge, ObjectSource, ObjectStore, S3Store};
 pub use tenant::{
-    Dataset as TenantDataset, PART_SUFFIX, RETENTION_DAYS, TENANT_ROOT, TenantZoneConfig,
-    dataset_prefix, part_key, partition_prefix, range_part_key, tenant_prefix,
+    Dataset as TenantDataset, PART_SUFFIX, TENANT_ROOT, TenantZoneConfig, dataset_prefix, part_key,
+    partition_prefix, range_part_key, tenant_prefix,
 };
 
 /// Build the landing zone this host is configured for, for **writing**.

@@ -36,9 +36,10 @@
 //! ## Future option, deliberately not built
 //!
 //! Stored per-tenant random keys are stronger against a master-key leak, and
-//! moving to them costs a re-encrypt of at most 90 days of data — the tenant
-//! zone's whole retention window. It is a real option, not a regret; it is
-//! written down in `deploy/KEYS.md` and is not this item's work.
+//! moving to them costs a re-encrypt of everything in the tenant zone: a live
+//! tenant's holdings and valuations are kept while the tenant exists, and are
+//! removed when the tenant is deleted or purged. It is a real option, not a
+//! regret; it is written down in `deploy/KEYS.md` and is not this item's work.
 
 use hkdf::Hkdf;
 use sha2::Sha256;

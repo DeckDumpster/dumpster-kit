@@ -3,11 +3,14 @@
 //! A different object from the catalog zone that happens to share a bucket
 //! with it. `raw/` and `lake/` are cross-tenant, shared, indefinitely
 //! retained and read with broad credentials; `tenant/` is always
-//! tenant-keyed, retained 90 days, and read with credentials that reach
-//! nothing else. The standing rule — *tenant data never enters the lake* —
-//! is about the CATALOG, and it is restated here rather than broken: the
-//! tenant zone is governed separately, which is the whole reason it is a
-//! separate zone at all.
+//! tenant-keyed and read with credentials that reach nothing else. The
+//! standing rule — *tenant data never enters the lake* — is about the
+//! CATALOG, and it is restated here rather than broken: the tenant zone is
+//! governed separately, which is the whole reason it is a separate zone at
+//! all.
+//!
+//! Current objects under `tenant/` are kept while the tenant exists. A
+//! tenant's zone data is removed when the tenant is deleted or purged.
 //!
 //! ```text
 //! tenant/database_id=<id>/dataset=<holdings|valuations>/as_of=YYYY-MM-DD/part-NNNN.parquet
@@ -29,12 +32,10 @@
 //! - **Hive-style `key=value` components**, matching [`crate::keys`], so a
 //!   reader (DuckDB, pyarrow) recovers the partition values from the path
 //!   without a side table.
-//! - **`as_of=` is a date, and retention is measured on OBJECT AGE.** See
-//!   [`RETENTION_DAYS`]: an object written today is gone in 90 days whatever
-//!   its `as_of` says, so a tenant whose state is still current has to be
-//!   re-materialised inside that window or they age out of the zone. That is
-//!   a constraint on the shipper, stated here because this module is what
-//!   makes it true.
+//! - **`as_of=` is a date, not an expiry.** Neither it nor an object's age
+//!   removes anything, since a live tenant's holdings stay current however
+//!   long ago they were written. The shipper has no window to
+//!   re-materialise within.
 //!
 //! ## What this module is not
 //!
@@ -65,28 +66,12 @@ pub const TENANT_ROOT: &str = "tenant/";
 /// boundary in both directions, and "the other side" needs a name.
 pub const CATALOG_ROOTS: &[&str] = &["raw/", "lake/"];
 
-/// How long an object may live in the tenant zone.
-///
-/// **A hard product limit, not a tunable.** The catalog's indefinite
-/// retention is justified by "we may need to rebuild any historical price";
-/// no equivalent argument covers holdings. Two consequences follow and both
-/// are wanted: 90 days IS the backfill window — a price correction reaches
-/// the last 90 days and no further — and a missed deletion has a BOUNDED
-/// blast radius, because anything not explicitly deleted ages out within 90
-/// days regardless. That is what makes 90 days safer than "indefinite, with
-/// a delete button".
-///
-/// Enforced mechanically by the lifecycle rule in
-/// `deploy/policies/tenant-zone/lifecycle.json`, applied by
-/// `deploy/setup-tenant-zone.sh`. Raising it is a decision to be filed, not
-/// a default to be edited.
-pub const RETENTION_DAYS: u32 = 90;
-
 /// What a tenant partition holds.
 ///
-/// Valuations are tenant data too — same partitioning, same retention, same
-/// deletion — which is why they are a dataset in this zone rather than
-/// something derived into the catalog.
+/// Valuations are tenant data too — same partitioning as holdings, kept while
+/// the tenant exists and removed when the tenant is deleted or purged — which
+/// is why they are a dataset in this zone rather than something derived into
+/// the catalog. [`tenant_prefix`] covers both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Dataset {
     /// What a tenant owns: one row per physical card, shipped from the
@@ -643,15 +628,6 @@ mod tests {
             }
         }
         assert_eq!(Dataset::ALL.len(), 2);
-    }
-
-    #[test]
-    fn retention_is_ninety_days() {
-        // Not a tuning knob. If this changes, the lifecycle document, the
-        // backfill window and the bound on a missed deletion's blast radius
-        // all change with it — which is a decision to file, and this line is
-        // where it gets noticed.
-        assert_eq!(RETENTION_DAYS, 90);
     }
 
     #[test]
