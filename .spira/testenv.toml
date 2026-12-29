@@ -6,7 +6,7 @@
 # Tiers cannot name their own image (sp-os47b4), so each installs what the rust image
 # lacks. `default` is what a builder passes before submit: everything a container can run.
 # metrics-install resolves the pinned images and metrics-grafana-smoke runs Grafana, both need docker and are CI-only; it is declared but not in `default`.
-image = "docker.io/library/rust:1.99.1-slim-bookworm"
+image = "docker.io/library/rust:1.101.0-slim-bookworm"
 workdir = "/work"
 timeout = 1800
 default = ["gate", "ui-primitives", "no-horizontal-scroll", "canary-pokedumpster", "canary-dumpstar"]
