@@ -44,10 +44,12 @@ for p in json.load(sys.stdin)["packages"]:
 index="$(sed -n 's/^index = "\(.*\)"/\1/p' "$kit/.cargo/config.toml" | head -1)"
 [ -n "$index" ] || { echo "canary: no tailnet index in $kit/.cargo/config.toml" >&2; exit 1; }
 
-cfg="$tmp/config.toml"
+# Above the copy rather than on the command line: a consumer's tests run cargo themselves, and that
+# cargo has to resolve the same kit.
+mkdir "$tmp/.cargo"
 # A consumer may name the kit by git URL or through the tailnet registry (pokedumpster, dumpstar):
 # patch both, so the canary tests THIS checkout rather than the last published release.
-printf '[registries.tailnet]\nindex = "%s"\n\n[patch."%s"]\n%s\n\n[patch.tailnet]\n%s\n' "$index" "$KIT_URL" "$patch" "$patch" >"$cfg"
+printf '[registries.tailnet]\nindex = "%s"\n\n[patch."%s"]\n%s\n\n[patch.tailnet]\n%s\n' "$index" "$KIT_URL" "$patch" "$patch" >"$tmp/.cargo/config.toml"
 
 copy="$tmp/consumer"
 mkdir "$copy"
@@ -56,7 +58,7 @@ cd "$copy"
 
 # Note which kit requirements refuse the checkout's version, then set them all to it: a lock file
 # or a requirement left on a published release would otherwise win over the patch.
-cargo metadata --config "$cfg" --no-deps --format-version 1 >"$tmp/asked.json"
+cargo metadata --no-deps --format-version 1 >"$tmp/asked.json"
 python3 -I - "$tmp" "$index" "$KIT_URL" <<'PY'
 import json, os, re, subprocess, sys
 tmp, index, url = sys.argv[1:]
@@ -116,8 +118,8 @@ open(os.path.join(tmp, "refused"), "w").write(", ".join(sorted(refused)))
 PY
 
 # Resolve and download before building, so that neither failing is taken for the consumer's.
-cargo fetch --config "$cfg"
-cargo metadata --config "$cfg" --locked --format-version 1 >"$tmp/built.json"
+cargo fetch
+cargo metadata --locked --format-version 1 >"$tmp/built.json"
 python3 -I - "$tmp" "$index" "$KIT_URL" <<'PY'
 import json, os, sys
 tmp, index, url = sys.argv[1:]
@@ -140,7 +142,7 @@ PY
 
 refused="$(cat "$tmp/refused")"
 passed=1
-cargo test --config "$cfg" --locked || passed=""
+cargo test --locked || passed=""
 done_=1
 if [ -n "$refused" ]; then
   result="$([ -n "$passed" ] && echo PASSES || echo "FAILS (does not block)")"

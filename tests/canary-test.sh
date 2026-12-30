@@ -73,7 +73,7 @@ mkdir -p "$locked/src" "$locked/.cargo"
 cp "$kit/.cargo/config.toml" "$locked/.cargo/"
 cp "$con/Cargo.toml" "$locked/"
 printf 'fixture-base = { version = "0.1", registry = "tailnet" }\n' >>"$locked/Cargo.toml"
-printf '#[cfg(test)]\nmod t {\n    #[test]\n    fn base() {\n        fixture_base::base();\n        fixture_kit::answer();\n    }\n}\n' >"$locked/src/lib.rs"
+printf '#[cfg(test)]\nmod t {\n    #[test]\n    fn base() {\n        fixture_base::base();\n        fixture_kit::answer();\n    }\n    // As dumpstar does: cargo run by a test resolves the same kit.\n    #[test]\n    fn metadata() {\n        let cargo = std::process::Command::new(env!("CARGO")).args(["metadata", "--format-version", "1"]).output();\n        assert!(cargo.unwrap().status.success());\n    }\n}\n' >"$locked/src/lib.rs"
 (cd "$locked" && cargo generate-lockfile -q)
 git -C "$locked" init -q -b main
 git -C "$locked" add -A && git -C "$locked" commit -qm base
