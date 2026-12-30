@@ -56,8 +56,8 @@ mkdir "$copy"
 tar -C "$consumer" --exclude=./target -cf - . | tar -C "$copy" -xf -
 cd "$copy"
 
-# Note which kit requirements refuse the checkout's version, then set them all to it: a lock file
-# or a requirement left on a published release would otherwise win over the patch.
+# Note which kit requirements refuse the checkout's version, then set them all to it: a requirement
+# or a lock file left on a published release would otherwise win over the patch.
 cargo metadata --no-deps --format-version 1 >"$tmp/asked.json"
 python3 -I - "$tmp" "$index" "$KIT_URL" <<'PY'
 import json, os, re, subprocess, sys
@@ -114,6 +114,12 @@ def pin(path):
 
 for path in {os.path.join(asked["workspace_root"], "Cargo.toml"), *(p["manifest_path"] for p in asked["packages"])}:
     pin(path)
+# Forget what the lock file holds for the kit: it keeps a crate named with no version on the old one.
+lock = os.path.join(asked["workspace_root"], "Cargo.lock")
+if os.path.exists(lock):
+    head, *blocks = open(lock).read().split("[[package]]\n")
+    kept = [b for b in blocks if re.search(r'^name = "(.*)"$', b, re.M).group(1) not in versions]
+    open(lock, "w").write("[[package]]\n".join([head, *kept]))
 open(os.path.join(tmp, "refused"), "w").write(", ".join(sorted(refused)))
 PY
 
