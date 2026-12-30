@@ -190,7 +190,13 @@ impl<'a> Engine<'a> {
     }
 
     fn fail(&mut self, view: &str, copy: &str, owner: &str, kind: &str, text: &str) {
-        eprintln!("materializer: view={view} copy={copy} owner={owner} {kind}: {text}");
+        // Said once while it lasts; `explain` has the latest.
+        if !self
+            .failing
+            .contains(&(view.into(), copy.into(), owner.into()))
+        {
+            eprintln!("materializer: view={view} copy={copy} owner={owner} {kind}: {text}");
+        }
         let at = now_ms();
         self.metrics
             .last_error
