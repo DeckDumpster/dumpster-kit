@@ -50,6 +50,44 @@ git -C "$kit" commit -qam harmless
 "$kit/scripts/canary.sh" consumer "$con" >"$t/green.log" 2>&1 || { cat "$t/green.log"; fail "harmless kit change was red"; }
 grep -q "GREEN" "$t/green.log" || fail "log lacks GREEN verdict"
 
+# A builder's checkout: TMPDIR inside it, ignored (.runtime, by its own .gitignore) or not (scratch),
+# and uncommitted work. The consumer's test looks at the copy it runs in.
+dirty="$t/dirty"
+cp -r "$con" "$dirty"
+printf 'target\n' >"$dirty/.gitignore"
+echo old >"$dirty/edited.txt"
+echo gone >"$dirty/gone.txt"
+cat >>"$dirty/src/lib.rs" <<'RS'
+#[cfg(test)]
+mod copy {
+    #[test]
+    fn holds_the_consumers_files() {
+        let exists = |p: &str| std::path::Path::new(p).exists();
+        assert_eq!(std::fs::read_to_string("edited.txt").unwrap(), "new\n");
+        assert!(exists("new.txt"));
+        assert!(!exists("gone.txt"));
+        assert!(!exists("target/ignored"));
+        assert!(!exists(".runtime/ignored"));
+        for tmp in [".runtime/session-tmp", "scratch"] {
+            assert!(std::fs::read_dir(tmp).map_or(true, |mut d| d.next().is_none()), "{tmp}");
+        }
+    }
+}
+RS
+git -C "$dirty" add -A && git -C "$dirty" commit -qm dirty
+echo new >"$dirty/edited.txt"
+echo new >"$dirty/new.txt"
+rm "$dirty/gone.txt"
+mkdir -p "$dirty/target" "$dirty/.runtime/session-tmp" "$dirty/scratch"
+echo '*' >"$dirty/.runtime/.gitignore"
+touch "$dirty/target/ignored" "$dirty/.runtime/ignored"
+for tmp in .runtime/session-tmp scratch; do
+  # The time limit only stops a copy that never ends.
+  TMPDIR="$dirty/$tmp" timeout 600 "$kit/scripts/canary.sh" consumer "$dirty" >"$t/dirty.log" 2>&1 ||
+    { status=$?; tail -20 "$t/dirty.log" | cut -c1-300; fail "TMPDIR in $tmp: exit $status"; }
+  grep -q "GREEN" "$t/dirty.log" || fail "TMPDIR in $tmp: log lacks GREEN verdict"
+done
+
 # A consumer like the real ones: it names fixture-base through the registry, asks "0.1", and its
 # lock file holds the published 0.1.0. It also names fixture-kit by git URL with no version.
 reg="$t/registry"
