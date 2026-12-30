@@ -247,6 +247,22 @@ async fn custom_metrics_and_forbidden_attributes() {
 }
 
 #[tokio::test]
+async fn gauge_pushes_the_last_value_set() {
+    let (url, got) = fake_endpoint().await;
+    let t = Telemetry::init(Config::new("svc", "site", "1", Some(url)));
+    let g = t.gauge("free_bytes", "free", "By");
+    g.set(10.0, &[("view", "a")]);
+    g.set(2.5, &[("view", "a")]);
+    t.flush().await;
+    let d = decode(&got.lock().unwrap()[0]);
+    let m = d.metrics.iter().find(|m| s(m, 1) == "free_bytes").unwrap();
+    let points = sub(&sub(m, 5)[0], 1);
+    assert_eq!(points.len(), 1);
+    assert_eq!(f64::from_bits(n(&points[0], 4)), 2.5);
+    assert_eq!(kvs(&points[0], 7), [("view".to_string(), "a".to_string())]);
+}
+
+#[tokio::test]
 async fn blackholed_endpoint_adds_no_request_latency() {
     // Accepts nothing: connections hang until the push deadline.
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

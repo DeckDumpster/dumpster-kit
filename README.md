@@ -64,6 +64,7 @@ From 1.0 a breaking change is a major bump.
 | `dumpster-kit-lake` | the raw landing zone and the tenant zone's object layout: `ObjectStore`/`ObjectSource`/`ObjectPurge` (dir and S3), `RawLanding` + manifests, `RawZone`, tenant-zone key layout (a live tenant's holdings and valuations are kept while the tenant exists, and removed when the tenant is deleted or purged). Configuration names (`<PREFIX>_LAKE_S3_BUCKET`, `~/.config/<app>/lake.env`, …) come from one `LakeEnv::new(&AppPrefix)` |
 | `dumpster-kit-keys` | key custody: one master key file, HKDF per-tenant keys, the `tenant_key` tombstone registry, backup and destruction as separate paths (`tests/separation.rs` holds them apart). `KeyEnv::new(&AppPrefix)` roots the file names and every HKDF label at the app, so two apps never share a tenant key |
 | `dumpster-kit-ship` | the shipper (outbox -> encrypted Parquet parts in the tenant zone, resumable, gap-detecting) and the zone read-back (`zone::read`/`materialize`). Owns `outbox::{Event, project, SCHEMA_SQL}`; a site writes only the triggers on its own holdings tables and passes a `ShipContext` |
+| `dumpster-kit-materializer` | keeps read-only copies of rows right from a change log in each owner's file: a library and the program of the same name (see below) |
 | `dumpster-kit-erase` | the deletion path: tombstone, drop the partition, prove every read path closed (`delete`, `verify`) |
 | `dumpster-kit-derive` | `DeriveClock` (one instant, read once) and `finalize_landing` |
 | `dumpster-kit-lakehouse` | `partition::choose`/`clock_of`/`provenance` (which raw runs a date derives from), `replay::RawReplay` (a landed partition answers requests by URL), `diff` (row-by-row catalog comparison) |
@@ -81,6 +82,30 @@ The primitives' Svelte render tests (`assets/tests`, node) run in the `ui-primit
 An application passes one `AppPrefix` (`PKDUMP`, `DUMPSTAR`) and one `TenantDbSpec` (its collection
 schema and versions); everything else is the kernel's. The `testing` feature exports an in-process
 RS256 JWKS server that mints a valid token and every entry of `crates/dumpster-kit-conformance/corpus/jwt/negative.json`.
+
+## Materializer
+
+A fact is written once, in its owner's file; `dumpster-kit-materializer` keeps the copies other people read. A site
+writes one declaration file (format: `crates/dumpster-kit-materializer/src/declaration.rs`) naming its views: which
+tables, which rows, which values, and who gets a copy. Nothing else travels.
+
+    dumpster-kit-materializer add     site.toml            # deploy or migration: the log and triggers, per owner file
+    dumpster-kit-materializer run     site.toml            # the one long-running process
+    dumpster-kit-materializer remove  site.toml            # both gone, one transaction per file, site still writing
+    dumpster-kit-materializer rebuild site.toml <view> <copy> [owner]
+    dumpster-kit-materializer explain site.toml <view> <copy> [owner]
+
+What a site owes it:
+
+- A migration that rebuilds a logged table runs `add` as its last step; until then that owner's copies wait.
+- A change to the declaration or to `keep` needs `add` again, since both are written into the triggers.
+- A restore stops the program first.
+- Never `REPLACE INTO` a logged table: SQLite can remove the old row without firing its delete trigger.
+- A copy is only for reading. Anything that commits checks the owner's own file.
+
+It pushes OTLP to `DUMPSTER_OTLP_METRICS_ENDPOINT` after each periodic check (so a hung loop goes quiet):
+`materializer_oldest_waiting_seconds`, `materializer_last_error_timestamp_seconds{kind}`,
+`materializer_rebuilds_total{reason}`, `materializer_missed_total` and `materializer_free_disk_bytes`, each by `view`.
 
 ## datalint (law-no-data-lives-in-code)
 
