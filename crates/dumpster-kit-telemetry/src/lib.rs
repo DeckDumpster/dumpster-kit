@@ -72,9 +72,16 @@ struct Counters {
     series: BTreeMap<Attrs, u64>,
 }
 
+struct Gauges {
+    description: String,
+    unit: String,
+    series: BTreeMap<Attrs, f64>,
+}
+
 #[derive(Default)]
 struct State {
     counters: BTreeMap<String, Counters>,
+    gauges: BTreeMap<String, Gauges>,
     hists: BTreeMap<String, Hist>,
     dropped: BTreeMap<&'static str, u64>,
     series: usize,
@@ -198,6 +205,24 @@ impl Telemetry {
         }
     }
 
+    /// A value that goes up and down; the last one set is what is pushed.
+    pub fn gauge(&self, name: &str, description: &str, unit: &str) -> Gauge {
+        if self.0.enabled {
+            self.lock()
+                .gauges
+                .entry(name.into())
+                .or_insert_with(|| Gauges {
+                    description: description.into(),
+                    unit: unit.into(),
+                    series: BTreeMap::new(),
+                });
+        }
+        Gauge {
+            t: self.clone(),
+            name: name.into(),
+        }
+    }
+
     pub fn histogram(
         &self,
         name: &str,
@@ -251,6 +276,20 @@ impl Telemetry {
                 .collect();
             if !pts.is_empty() {
                 metrics.push(proto::sum_metric(name, &c.description, &pts));
+            }
+        }
+        for (name, g) in &st.gauges {
+            let pts: Vec<_> = g
+                .series
+                .iter()
+                .map(|(a, v)| proto::GaugePoint {
+                    attributes: a,
+                    now_nanos: now,
+                    value: *v,
+                })
+                .collect();
+            if !pts.is_empty() {
+                metrics.push(proto::gauge_metric(name, &g.description, &g.unit, &pts));
             }
         }
         for (name, h) in &st.hists {
@@ -364,6 +403,36 @@ impl Counter {
             st.series += 1;
         }
         *c.series.entry(attrs).or_insert(0) += n;
+    }
+}
+
+#[derive(Clone)]
+pub struct Gauge {
+    t: Telemetry,
+    name: String,
+}
+
+impl Gauge {
+    pub fn set(&self, value: f64, attrs: &[(&str, &str)]) {
+        if !self.t.0.enabled {
+            return;
+        }
+        let mut st = self.t.lock();
+        let attrs = match clean(attrs) {
+            Ok(a) => a,
+            Err(r) => return Telemetry::drop_record(&mut st, r),
+        };
+        let st = &mut *st;
+        let Some(g) = st.gauges.get_mut(&self.name) else {
+            return;
+        };
+        if !g.series.contains_key(&attrs) {
+            if st.series >= MAX_SERIES {
+                return Telemetry::drop_record(st, "series_cap");
+            }
+            st.series += 1;
+        }
+        g.series.insert(attrs, value);
     }
 }
 

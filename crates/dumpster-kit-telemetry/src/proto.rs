@@ -53,6 +53,12 @@ pub(crate) struct SumPoint<'a> {
     pub value: u64,
 }
 
+pub(crate) struct GaugePoint<'a> {
+    pub attributes: &'a [(String, String)],
+    pub now_nanos: u64,
+    pub value: f64,
+}
+
 pub(crate) struct HistPoint<'a> {
     pub attributes: &'a [(String, String)],
     pub start_nanos: u64,
@@ -79,6 +85,28 @@ pub(crate) fn sum_metric(name: &str, description: &str, points: &[SumPoint]) -> 
     bytes_field(&mut m, 1, name.as_bytes());
     bytes_field(&mut m, 2, description.as_bytes());
     bytes_field(&mut m, 7, &sum);
+    m
+}
+
+pub(crate) fn gauge_metric(
+    name: &str,
+    description: &str,
+    unit: &str,
+    points: &[GaugePoint],
+) -> Vec<u8> {
+    let mut g = Vec::new();
+    for p in points {
+        let mut dp = Vec::new();
+        fixed64_field(&mut dp, 3, p.now_nanos);
+        fixed64_field(&mut dp, 4, p.value.to_bits());
+        attrs(&mut dp, 7, p.attributes);
+        bytes_field(&mut g, 1, &dp);
+    }
+    let mut m = Vec::new();
+    bytes_field(&mut m, 1, name.as_bytes());
+    bytes_field(&mut m, 2, description.as_bytes());
+    bytes_field(&mut m, 3, unit.as_bytes());
+    bytes_field(&mut m, 5, &g);
     m
 }
 
