@@ -38,7 +38,7 @@ argv = ["bash", "-c", "set -euo pipefail; apt-get update -qq && apt-get install 
 timeout = 1200
 
 [tier.canary-pokedumpster]
-argv = ["bash", "-c", "set -euo pipefail; apt-get update -qq && apt-get install -y -qq git python3 curl pkg-config libssl-dev build-essential >/dev/null; printf '[safe]\\n\\tdirectory = *\\n' > /root/.gitconfig; git clone --depth 1 https://github.com/DeckDumpster/pokedumpster.git /tmp/pokedumpster; scripts/canary.sh pokedumpster /tmp/pokedumpster"]
+argv = ["bash", "-c", "set -euo pipefail; apt-get update -qq && apt-get install -y -qq git python3 curl pkg-config libssl-dev build-essential jq >/dev/null; printf '[safe]\\n\\tdirectory = *\\n' > /root/.gitconfig; git clone --depth 1 https://github.com/DeckDumpster/pokedumpster.git /tmp/pokedumpster; scripts/canary.sh pokedumpster /tmp/pokedumpster"]
 timeout = 1800
 
 [tier.canary-dumpstar]
