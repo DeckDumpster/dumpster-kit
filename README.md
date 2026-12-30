@@ -4,9 +4,17 @@ Shared, game-agnostic components extracted from pokedumpster and dumpstar (tenan
 ## Gate and canary
 
 `.github/workflows/ci.yml` runs on GitHub-hosted runners: fmt, clippy, unit tests, then a consumer
-canary. `scripts/canary.sh <name> <checkout>` patches every kit crate in the consumer to this
-checkout and runs its tier-1 tests (`cargo test`); its log names the consumer and kit revisions.
-`tests/canary-test.sh` is its acceptance (a breaking change is red, a harmless one is green).
+canary. `scripts/canary.sh <name> <checkout>` builds a copy of the consumer against this checkout's
+kit crates and runs its tier-1 tests (`cargo test`); its log names the consumer and kit revisions
+and each kit crate built, with its version and source. What the consumer asks for decides the verdict:
+
+- It accepts the checkout's version: `GREEN` or `RED`, and a failure blocks.
+- It does not (for any kit crate): the copy's requirement is changed to the checkout's version, the
+  last line says `NOT ASKED FOR: PASSES` or `NOT ASKED FOR: FAILS (does not block)`, and the job passes,
+  since that consumer receives this version only when it asks for it.
+
+It is `RED` in both cases if a kit crate did not come from the checkout, or if it never got as far as
+building the consumer. `tests/canary-test.sh` is its acceptance.
 
 The kit is public and has no deploy. Consumers depend on tagged releases (see Releases) and move only through their own bump bead.
 
@@ -51,7 +59,7 @@ Release history:
 - 0.2.0: dumpster-kit-lake removes `RETENTION_DAYS`; a live tenant's zone data is kept until the tenant is deleted or purged
 
 Semver policy: while 0.x, a breaking change to a public type is a **minor** bump and anything else a patch.
-The canaries name the break: a red canary on a change means consumers must adapt, so it ships as a minor bump.
+The canaries name the break: a `RED` canary, or `NOT ASKED FOR: FAILS`, means consumers must adapt, so it ships as a minor bump.
 From 1.0 a breaking change is a major bump.
 
 ## Crates
