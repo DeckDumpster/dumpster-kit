@@ -118,7 +118,7 @@ fn one_broken_copy_is_built_again_and_the_others_carry_on() {
 
 #[test]
 fn permissions_that_cannot_be_read_change_nothing_and_missing_ones_remove_everything() {
-    let (site, mut program) = small();
+    let (site, program) = small();
     program.kill();
     let sharing = site.path("sharing.sqlite");
     for suffix in ["-wal", "-shm"] {
@@ -338,8 +338,10 @@ fn varint(b: &mut &[u8]) -> u64 {
     }
 }
 
-/// The fields of one protobuf message: (number, bytes) and (number, fixed64).
-fn fields(mut b: &[u8]) -> (Vec<(u64, &[u8])>, Vec<(u64, u64)>) {
+/// Fields by number, as bytes or fixed64.
+type Fields<T> = Vec<(u64, T)>;
+
+fn fields(mut b: &[u8]) -> (Fields<&[u8]>, Fields<u64>) {
     let (mut long, mut fixed) = (Vec::new(), Vec::new());
     while !b.is_empty() {
         let tag = varint(&mut b);
