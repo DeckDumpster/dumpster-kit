@@ -4,7 +4,8 @@ Shared, game-agnostic components extracted from pokedumpster and dumpstar (tenan
 ## Gate and canary
 
 `.github/workflows/ci.yml` runs on GitHub-hosted runners: fmt, clippy, unit tests, then a consumer
-canary. `scripts/canary.sh <name> <checkout>` builds a copy of the consumer against this checkout's
+canary. `scripts/canary.sh <name> <checkout>` builds a copy of the consumer (the checkout as it
+stands, without what its git ignores) against this checkout's
 kit crates and runs its tier-1 tests (`cargo test`); its log names the consumer and kit revisions
 and each kit crate built, with its version and source. What the consumer asks for decides the verdict:
 

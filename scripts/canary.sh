@@ -16,7 +16,7 @@
 set -euo pipefail
 
 name="${1:?usage: canary.sh <name> <consumer-checkout>}"
-consumer="$(cd "${2:?usage: canary.sh <name> <consumer-checkout>}" && pwd)"
+consumer="$(cd "${2:?usage: canary.sh <name> <consumer-checkout>}" && pwd -P)"
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 KIT_URL="${KIT_URL:-https://github.com/DeckDumpster/dumpster-kit}"
 
@@ -53,7 +53,13 @@ printf '[registries.tailnet]\nindex = "%s"\n\n[patch."%s"]\n%s\n\n[patch.tailnet
 
 copy="$tmp/consumer"
 mkdir "$copy"
-tar -C "$consumer" --exclude=./target -cf - . | tar -C "$copy" -xf -
+# Left out of the copy: what the consumer's git ignores, and this work directory, which is inside the
+# checkout when TMPDIR is (a builder's is) and would otherwise be copied into itself without end.
+git -C "$consumer" ls-files -z --others --ignored --exclude-standard --directory |
+  while IFS= read -r -d '' path; do printf './%s\n' "${path%/}"; done >"$tmp/left-out"
+work="$(cd "$tmp" && pwd -P)"
+[[ $work != "$consumer"/* ]] || printf './%s\n' "${work#"$consumer"/}" >>"$tmp/left-out"
+tar -C "$consumer" --anchored --no-wildcards --exclude-from="$tmp/left-out" -cf - . | tar -C "$copy" -xf -
 cd "$copy"
 
 # Note which kit requirements refuse the checkout's version, then set them all to it: a requirement
